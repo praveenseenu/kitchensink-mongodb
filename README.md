@@ -4,7 +4,11 @@ The `kitchensink` member registration app from the
 [Red Hat JBoss EAP quickstarts](https://github.com/jboss-developer/jboss-eap-quickstarts), migrated
 from JBoss EAP, JSF, EJB and JPA to **Spring Boot 4.2, Java 21 and MongoDB 8**.
 
-How and why it was migrated: [docs/MIGRATION.md](docs/MIGRATION.md).
+| Document | Answers |
+|----------|---------|
+| [Migration](docs/MIGRATION.md) | How and why it was migrated, and what differs from the original |
+| [Design](docs/DESIGN.md) | High-level and low-level design, principles and patterns |
+| [Large-scale plan](docs/LARGE_SCALE_PLAN.md) | How the same approach would work for a far larger system |
 
 ## Run it
 
@@ -75,14 +79,15 @@ To go back, run `docker compose up --remove-orphans`.
 
 ## REST API
 
-Every call needs HTTP Basic credentials, or an access token with company sign-in.
+Every call needs HTTP Basic credentials, or an access token with company sign-in. The one exception: a
+browser that is signed in to the web pages can open `GET` links without signing in again.
 
 | Request                       | Role          | Result                                                        |
 |-------------------------------|---------------|---------------------------------------------------------------|
 | `GET /rest/members`           | USER or ADMIN | All members, by name                                          |
 | `GET /rest/members/{id}`      | USER or ADMIN | One member, or 404                                            |
 | `POST /rest/members`          | ADMIN         | 200 and an empty body; 400 invalid input; 409 email taken     |
-| `GET /rest/v2/members`        | USER or ADMIN | One page: `?size=` up to 100, then `?after=` the `next` value  |
+| `GET /rest/v2/members`        | USER or ADMIN | One page: `?size=` up to 100, then `?after=` the `next` value. `?sort=` `id`, `name` or `email`; `-email` reverses |
 | `GET /rest/v2/members/{id}`   | USER or ADMIN | One member by `ObjectId`, or 404                              |
 | `POST /rest/v2/members`       | ADMIN         | 201, `Location` and the new member; same errors as above      |
 | `GET /actuator/health`        | none          | Health; also `/liveness` and `/readiness`                     |
@@ -107,6 +112,19 @@ The contract tests can also run against the original application, to prove both 
 ```bash
 mvn verify -Dlegacy.url=http://localhost:18080/kitchensink
 ```
+
+### Check a legacy class with GenAI
+
+The steps for checking one migrated class are saved as a [Claude Code](https://claude.com/claude-code) skill.
+It lists what the legacy class does, writes the missing contract tests, runs them on both applications and
+writes a report for a person to review. With the original application running on port 18080:
+
+```text
+/migrate-check MemberRegistration ../jboss-eap-quickstarts/kitchensink
+```
+
+Instructions: [SKILL.md](.claude/skills/migrate-check/SKILL.md). Example:
+[report for MemberRegistration](docs/migrate-check/MemberRegistration.md).
 
 ## Configuration
 

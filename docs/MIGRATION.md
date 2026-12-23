@@ -20,7 +20,8 @@ The baseline was recorded before any new code. In this small app the contract te
 alongside the new code and run against both versions; on a larger system they should come first.
 
 On a larger codebase, phases 4 to 6 repeat for each business capability behind a routing layer (the
-strangler fig pattern), so old and new run side by side and each slice can be rolled back.
+strangler fig pattern), so old and new run side by side and each slice can be rolled back. The full plan is
+in [LARGE_SCALE_PLAN.md](LARGE_SCALE_PLAN.md).
 
 ## What replaced what
 
@@ -71,6 +72,10 @@ of `(name, _id)` goes straight to the right place in the index, so late pages co
 first; a test with 2,000 members checks how many documents are read. The cost: you can go to the next or
 previous page, but not jump to page 37.
 
+**Sorting happens in MongoDB, from an index.** The list can be sorted by id, name or email because each has
+an index in that order, which MongoDB can also read backwards. Sorting by phone number is not offered: it
+would need another index, or an in-memory sort of the whole collection.
+
 **Uniqueness is checked twice.** The service looks first, to give a friendly answer cheaply. Two
 simultaneous requests can both pass that check, so the unique index decides, and its error becomes
 the same 409. A test sends 20 simultaneous registrations to prove it.
@@ -82,6 +87,9 @@ and could overwrite a member.
 the data from scripts and other services.
 
 **Two security filter chains.** The API is stateless. The web pages use a session and CSRF protection.
+So that the REST links on the page open without a second sign-in, the API accepts the web session too, but
+only for `GET`. Writes ignore it, because a browser sends the session cookie even when another site
+triggers the request.
 Who may do what is defined once; how people sign in is a separate choice, `SignInMethod`:
 
 | | Default | `oidc` profile |
@@ -152,3 +160,9 @@ This migration was done with Claude Code: analysing the legacy code, probing its
 drafting code, tests and documentation. Generated work was not trusted on sight. The contract tests
 had to pass on the original app before they counted as evidence for the new one, and bugs were
 introduced on purpose (no unique index, open API, changed message) to confirm that tests failed.
+
+The checking step is saved as a repeatable workflow, `/migrate-check` (see the README), so that it can be run
+for each class of a larger system. The legacy application decides what is correct, not the AI: a test that
+fails there is wrong. The workflow may not change the application or weaken a test, and a person decides
+what to do about differences. Its first use, on `MemberRegistration`, added four tests and found no
+differences ([report](migrate-check/MemberRegistration.md)).

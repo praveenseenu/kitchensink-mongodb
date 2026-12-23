@@ -113,6 +113,48 @@ abstract class MemberApiContract {
                 .POST(HttpRequest.BodyPublishers.ofString("hi"))).statusCode()).isEqualTo(415);
     }
 
+    @Test
+    void valuesAreStoredExactlyAsSent() throws Exception {
+        String email = uniqueEmail();
+
+        assertThat(post(member(" Zoë <b>O'Neil</b> ", email)).statusCode()).isEqualTo(200);
+
+        assertThat(findByEmail(email).get("name").asString()).isEqualTo(" Zoë <b>O'Neil</b> ");
+    }
+
+    @Test
+    void rejectedRegistrationsLeaveNothingBehind() throws Exception {
+        String email = uniqueEmail();
+
+        assertThat(post(member("J4ne", email)).statusCode()).isEqualTo(400);
+        assertThat(get("/rest/members").body()).doesNotContain(email);
+
+        // The email is still free, and a second attempt with it does not replace the member.
+        assertThat(post(member("First", email)).statusCode()).isEqualTo(200);
+        assertThat(post(member("Second", email)).statusCode()).isEqualTo(409);
+        assertThat(findByEmail(email).get("name").asString()).isEqualTo("First");
+    }
+
+    @Test
+    void laterMembersGetHigherIds() throws Exception {
+        String first = uniqueEmail();
+        String second = uniqueEmail();
+        post(member("Jane Doe", first));
+        post(member("Jane Doe", second));
+
+        assertThat(findByEmail(second).get("id").asLong()).isGreaterThan(findByEmail(first).get("id").asLong());
+    }
+
+    @Test
+    void lengthLimitsAreInclusive() throws Exception {
+        assertThat(post(member("a".repeat(25), uniqueEmail())).statusCode()).isEqualTo(200);
+        assertThat(post(member("a".repeat(26), uniqueEmail())).statusCode()).isEqualTo(400);
+        assertThat(post(memberWithPhone("1".repeat(10))).statusCode()).isEqualTo(200);
+        assertThat(post(memberWithPhone("1".repeat(12))).statusCode()).isEqualTo(200);
+        assertThat(post(memberWithPhone("1".repeat(9))).statusCode()).isEqualTo(400);
+        assertThat(post(memberWithPhone("1".repeat(13))).statusCode()).isEqualTo(400);
+    }
+
     private JsonNode findByEmail(String email) throws Exception {
         return JSON.readTree(get("/rest/members").body()).valueStream()
                 .filter(m -> m.get("email").asString().equals(email)).findFirst().orElseThrow();
@@ -138,6 +180,10 @@ abstract class MemberApiContract {
     private static String member(String name, String email) {
         return """
                 {"name":"%s","email":"%s","phoneNumber":"2125551234"}""".formatted(name, email);
+    }
+
+    private static String memberWithPhone(String phoneNumber) {
+        return member("Jane Doe", uniqueEmail()).replace("2125551234", phoneNumber);
     }
 
     private static String uniqueEmail() {
