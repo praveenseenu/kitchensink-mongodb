@@ -27,9 +27,9 @@ public class SecurityConfig {
     static final String CONTENT_SECURITY_POLICY = "default-src 'self'; frame-ancestors 'none'; form-action 'self'";
 
     /**
-     * REST API: credentials on every request and no session. CSRF tokens are off because there is no
-     * session cookie to abuse, and the only write accepts nothing but application/json, which a
-     * cross-site form cannot send.
+     * REST API: credentials on every request, except that a web session is enough for reading. CSRF
+     * tokens are off because writes ignore the session cookie and accept only application/json, which
+     * a cross-site form cannot send.
      */
     @Bean
     @Order(1)
@@ -41,6 +41,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/rest/**").hasAnyRole(Roles.USER, Roles.ADMIN)
                         .anyRequest().hasRole(Roles.ADMIN))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .securityContext(context -> context.securityContextRepository(new WebSignInForReading()))
                 .csrf(AbstractHttpConfigurer::disable)
                 .build();
     }

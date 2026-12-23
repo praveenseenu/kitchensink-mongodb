@@ -1,8 +1,9 @@
 package com.kitchensink.web;
 
 import com.kitchensink.member.EmailAlreadyRegisteredException;
-import com.kitchensink.member.InvalidCursorException;
+import com.kitchensink.member.InvalidPageException;
 import com.kitchensink.member.Member;
+import com.kitchensink.member.MemberOrder;
 import com.kitchensink.member.MemberPage;
 import com.kitchensink.member.MemberRegistrationRequest;
 import com.kitchensink.member.MemberService;
@@ -35,19 +36,21 @@ public class MemberPageController {
     }
 
     @GetMapping("/")
-    public String index(@RequestParam(required = false) String after, @RequestParam(required = false) String before,
+    public String index(@RequestParam(defaultValue = "name") String sort,
+            @RequestParam(required = false) String after, @RequestParam(required = false) String before,
             Model model, HttpServletRequest request) {
         model.addAttribute(FORM, MemberRegistrationRequest.empty());
         if (model.getAttribute(REGISTERED_NUMBER) instanceof Long number) {
             Member registered = members.findByNumber(number);
             model.addAttribute("registered", registered);
-            return page(members.findPageShowing(registered, PAGE_SIZE), model, request);
+            return page(members.findPageShowing(registered, PAGE_SIZE), MemberOrder.BY_NAME, model, request);
         }
-        return page(members.findPage(after, before, PAGE_SIZE), model, request);
+        MemberOrder order = MemberOrder.parse(sort);
+        return page(members.findPage(order, after, before, PAGE_SIZE), order, model, request);
     }
 
     /** A mistyped or outdated page link leads back to the first page. */
-    @ExceptionHandler(InvalidCursorException.class)
+    @ExceptionHandler(InvalidPageException.class)
     String unknownPage() {
         return "redirect:/";
     }
@@ -65,11 +68,12 @@ public class MemberPageController {
                 binding.rejectValue("email", "email.taken", e.getMessage());
             }
         }
-        return page(members.findPage(null, null, PAGE_SIZE), model, request);
+        return page(members.findPage(MemberOrder.BY_NAME, null, null, PAGE_SIZE), MemberOrder.BY_NAME, model, request);
     }
 
-    private String page(MemberPage page, Model model, HttpServletRequest request) {
+    private String page(MemberPage page, MemberOrder order, Model model, HttpServletRequest request) {
         model.addAttribute("page", page);
+        model.addAttribute("order", order);
         model.addAttribute("total", members.count());
         model.addAttribute("canRegister", request.isUserInRole(Roles.ADMIN));
         model.addAttribute("username", request.getRemoteUser());

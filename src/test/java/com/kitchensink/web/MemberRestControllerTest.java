@@ -1,6 +1,8 @@
 package com.kitchensink.web;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -16,8 +18,9 @@ import java.util.List;
 import com.kitchensink.config.WebConfig;
 import com.kitchensink.member.EmailAlreadyRegisteredException;
 import com.kitchensink.member.Member;
-import com.kitchensink.member.InvalidCursorException;
+import com.kitchensink.member.InvalidPageException;
 import com.kitchensink.member.MemberNotFoundException;
+import com.kitchensink.member.MemberOrder;
 import com.kitchensink.member.MemberPage;
 import com.kitchensink.member.MemberService;
 import com.kitchensink.security.SecurityConfig;
@@ -28,8 +31,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -54,6 +60,18 @@ class MemberRestControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("WWW-Authenticate", "Basic realm=\"kitchensink\""));
         verifyNoInteractions(members);
+    }
+
+    @Test
+    void webSignInIsEnoughForReadingButNotForWriting() throws Exception {
+        when(members.findAll()).thenReturn(List.of());
+        String key = HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
+        var signedIn = new SecurityContextImpl(new TestingAuthenticationToken("admin", null, "ROLE_ADMIN"));
+
+        mvc.perform(get("/rest/members").sessionAttr(key, signedIn)).andExpect(status().isOk());
+        mvc.perform(post("/rest/members").sessionAttr(key, signedIn)
+                .contentType(MediaType.APPLICATION_JSON).content(VALID)).andExpect(status().isUnauthorized());
+        verify(members, never()).register(any());
     }
 
     @Test
@@ -149,9 +167,9 @@ class MemberRestControllerTest {
     @WithMockUser(roles = "USER")
     void versionTwoReturnsPages() throws Exception {
         Member jane = new Member(new ObjectId(), 1, "Jane Doe", "jane@x.com", "2125551234");
-        when(members.findPage("here", null, 20)).thenReturn(new MemberPage(List.of(jane), "back", null));
-        when(members.findPage(null, null, 100)).thenReturn(new MemberPage(List.of(), null, null));
-        when(members.findPage("broken", null, 20)).thenThrow(new InvalidCursorException());
+        when(members.findPage(MemberOrder.BY_NAME, "here", null, 20)).thenReturn(new MemberPage(List.of(jane), "back", null));
+        when(members.findPage(MemberOrder.BY_NAME, null, null, 100)).thenReturn(new MemberPage(List.of(), null, null));
+        when(members.findPage(MemberOrder.BY_NAME, "broken", null, 20)).thenThrow(new InvalidPageException("Unknown page position"));
 
         mvc.perform(get("/rest/v2/members").param("after", "here")).andExpect(status().isOk())
                 .andExpect(content().json("""
@@ -159,6 +177,7 @@ class MemberRestControllerTest {
                          "phoneNumber":"2125551234"}],"previous":"back","next":null}""".formatted(jane.id())));
         // Nobody can ask for everything at once.
         mvc.perform(get("/rest/v2/members").param("size", "1000000")).andExpect(jsonPath("$.members").isEmpty());
+        mvc.perform(get("/rest/v2/members").param("sort", "phoneNumber")).andExpect(status().isBadRequest());
         mvc.perform(get("/rest/v2/members").param("size", "many")).andExpect(status().isBadRequest());
         mvc.perform(get("/rest/v2/members").param("after", "broken")).andExpect(status().isBadRequest());
     }

@@ -35,7 +35,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -44,6 +46,7 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUserAuthority;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -99,7 +102,7 @@ class CompanySignInTest {
 
     @Test
     void pagesStillFollowRoles() throws Exception {
-        when(members.findPage(any(), any(), anyInt())).thenReturn(new MemberPage(List.of(), null, null));
+        when(members.findPage(any(), any(), any(), anyInt())).thenReturn(new MemberPage(List.of(), null, null));
         var viewer = oidcLogin().authorities(new SimpleGrantedAuthority("ROLE_USER"));
 
         mvc.perform(get("/").with(viewer)).andExpect(status().isOk());
@@ -118,6 +121,16 @@ class CompanySignInTest {
         mvc.perform(get("/rest/members").header("Authorization", "Bearer nobody")).andExpect(status().isForbidden());
         mvc.perform(get("/rest/members").header("Authorization", "Bearer forged"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void webSignInIsEnoughForReadingButNotForWriting() throws Exception {
+        String key = HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
+        var signedIn = new SecurityContextImpl(new TestingAuthenticationToken("admin", null, "ROLE_ADMIN"));
+
+        mvc.perform(get("/rest/members").sessionAttr(key, signedIn)).andExpect(status().isOk());
+        mvc.perform(post("/rest/members").sessionAttr(key, signedIn)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnauthorized());
     }
 
     @Test

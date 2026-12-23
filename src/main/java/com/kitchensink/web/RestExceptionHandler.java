@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import com.kitchensink.member.EmailAlreadyRegisteredException;
-import com.kitchensink.member.InvalidCursorException;
+import com.kitchensink.member.InvalidPageException;
 import com.kitchensink.member.MemberNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,8 +41,8 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         return error(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
-    @ExceptionHandler(InvalidCursorException.class)
-    ResponseEntity<Object> invalidCursor(InvalidCursorException e) {
+    @ExceptionHandler(InvalidPageException.class)
+    ResponseEntity<Object> invalidPage(InvalidPageException e) {
         return error(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 

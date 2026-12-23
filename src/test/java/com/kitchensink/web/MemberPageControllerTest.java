@@ -3,6 +3,7 @@ package com.kitchensink.web;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -18,8 +19,9 @@ import java.util.List;
 
 import com.kitchensink.config.WebConfig;
 import com.kitchensink.member.EmailAlreadyRegisteredException;
-import com.kitchensink.member.InvalidCursorException;
+import com.kitchensink.member.InvalidPageException;
 import com.kitchensink.member.Member;
+import com.kitchensink.member.MemberOrder;
 import com.kitchensink.member.MemberPage;
 import com.kitchensink.member.MemberRegistrationRequest;
 import com.kitchensink.member.MemberService;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -49,7 +52,7 @@ class MemberPageControllerTest {
 
     @BeforeEach
     void noMembers() {
-        when(members.findPage(null, null, 10)).thenReturn(new MemberPage(List.of(), null, null));
+        when(members.findPage(MemberOrder.BY_NAME, null, null, 10)).thenReturn(new MemberPage(List.of(), null, null));
     }
 
     @Test
@@ -61,7 +64,7 @@ class MemberPageControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void userSeesMembersButNoForm() throws Exception {
-        when(members.findPage(null, null, 10)).thenReturn(page(member(1, "<b>Jane</b>"), null, null));
+        when(members.findPage(MemberOrder.BY_NAME, null, null, 10)).thenReturn(page(member(1, "<b>Jane</b>"), null, null));
 
         mvc.perform(get("/"))
                 .andExpect(status().isOk())
@@ -148,7 +151,7 @@ class MemberPageControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void linksToTheNeighbouringPages() throws Exception {
-        when(members.findPage("here", null, 10)).thenReturn(page(member(1, "Jane"), "back", "on"));
+        when(members.findPage(MemberOrder.BY_NAME, "here", null, 10)).thenReturn(page(member(1, "Jane"), "back", "on"));
 
         mvc.perform(get("/").param("after", "here"))
                 .andExpect(content().string(containsString("?before=back")))
@@ -158,8 +161,30 @@ class MemberPageControllerTest {
 
     @Test
     @WithMockUser(roles = "USER")
+    void headingsSortAndPagesKeepTheOrder() throws Exception {
+        when(members.findPage(MemberOrder.parse("email"), null, null, 10)).thenReturn(page(member(1, "Jane"), null, "on"));
+
+        mvc.perform(get("/").param("sort", "email"))
+                .andExpect(content().string(containsString("aria-sort=\"ascending\"")))
+                .andExpect(content().string(containsString("?sort=-email\"")))
+                .andExpect(content().string(containsString("?sort=id\"")))
+                .andExpect(content().string(containsString("?after=on&amp;sort=email\"")));
+        mvc.perform(get("/").param("sort", "phoneNumber")).andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void anUnavailableDatabaseIsNotReportedAsABug() throws Exception {
+        when(members.findPage(any(), any(), any(), anyInt()))
+                .thenThrow(new DataAccessResourceFailureException("mongo1:27017 timed out"));
+
+        mvc.perform(get("/")).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
     void brokenPageLinkGoesToTheFirstPage() throws Exception {
-        when(members.findPage("broken", null, 10)).thenThrow(new InvalidCursorException());
+        when(members.findPage(MemberOrder.BY_NAME, "broken", null, 10)).thenThrow(new InvalidPageException("Unknown page position"));
 
         mvc.perform(get("/").param("after", "broken")).andExpect(redirectedUrl("/"));
     }

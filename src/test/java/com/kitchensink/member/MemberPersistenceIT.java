@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -17,6 +18,8 @@ import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
 import org.springframework.context.annotation.Import;
@@ -165,21 +168,74 @@ class MemberPersistenceIT {
         List<Member> all = service.findAll();
 
         List<Member> forwards = new ArrayList<>();
-        MemberPage page = service.findPage(null, null, 3);
+        MemberPage page = service.findPage(MemberOrder.BY_NAME, null, null, 3);
         assertThat(page.previous()).isNull();
         forwards.addAll(page.members());
         while (page.next() != null) {
-            page = service.findPage(page.next(), null, 3);
+            page = service.findPage(MemberOrder.BY_NAME, page.next(), null, 3);
             forwards.addAll(page.members());
         }
         assertThat(forwards).isEqualTo(all);
 
-        page = service.findPage(null, page.previous(), 3);
+        page = service.findPage(MemberOrder.BY_NAME, null, page.previous(), 3);
         assertThat(page.members()).isEqualTo(all.subList(3, 6));
-        page = service.findPage(null, page.previous(), 3);
+        page = service.findPage(MemberOrder.BY_NAME, null, page.previous(), 3);
         assertThat(page.members()).isEqualTo(all.subList(0, 3));
         assertThat(page.previous()).isNull();
         assertThat(service.count()).isEqualTo(7);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"id", "-id", "name", "-name", "email", "-email"})
+    void everyOrderPagesForwardsAndBackwards(String sort) {
+        // Email and number orders differ from the name order, and one name repeats.
+        for (String person : List.of("Zoe c", "Adam d", "Mia a", "Mia e", "Bob b")) {
+            String[] parts = person.split(" ");
+            service.register(request(parts[0], parts[1] + "@x.com"));
+        }
+        MemberOrder order = MemberOrder.parse(sort);
+        Comparator<Member> ascending = switch (order.field()) {
+            case ID -> Comparator.comparing(Member::number);
+            case NAME -> Comparator.comparing(Member::name).thenComparing(Member::id);
+            case EMAIL -> Comparator.comparing(Member::email);
+        };
+        List<Member> expected = service.findAll().stream()
+                .sorted(order.descending() ? ascending.reversed() : ascending).toList();
+
+        MemberPage first = service.findPage(order, null, null, 2);
+        MemberPage second = service.findPage(order, first.next(), null, 2);
+        MemberPage third = service.findPage(order, second.next(), null, 2);
+
+        assertThat(first.members()).isEqualTo(expected.subList(0, 2));
+        assertThat(second.members()).isEqualTo(expected.subList(2, 4));
+        assertThat(third.members()).isEqualTo(expected.subList(4, 5));
+        assertThat(third.next()).isNull();
+        assertThat(service.findPage(order, null, third.previous(), 2).members()).isEqualTo(second.members());
+        assertThat(service.findPage(order, null, second.previous(), 2)).isEqualTo(first);
+    }
+
+    @Test
+    void everyOrderIsReadFromAnIndex() {
+        service.register(request("Jane", "jane@x.com"));
+
+        for (Document sort : List.of(new Document("number", 1), new Document("email", -1),
+                new Document("name", -1).append("_id", -1))) {
+            Document plan = mongo.executeCommand(new Document("explain",
+                    new Document("find", "members").append("sort", sort).append("limit", 10)));
+            assertThat(plan.get("queryPlanner", Document.class).get("winningPlan", Document.class).toJson())
+                    .contains("IXSCAN").doesNotContain("\"SORT\"");
+        }
+    }
+
+    @Test
+    void aPositionFromAnotherOrderIsRejected() {
+        service.register(request("Jane", "jane@x.com"));
+        service.register(request("Adam", "adam@x.com"));
+        String byName = service.findPage(MemberOrder.BY_NAME, null, null, 1).next();
+
+        assertThatThrownBy(() -> service.findPage(MemberOrder.parse("email"), byName, null, 1))
+                .isInstanceOf(InvalidPageException.class);
+        assertThatThrownBy(() -> MemberOrder.parse("phoneNumber")).isInstanceOf(InvalidPageException.class);
     }
 
     @Test
@@ -192,8 +248,8 @@ class MemberPersistenceIT {
         MemberPage page = service.findPageShowing(zoe, 3);
         assertThat(page.members()).containsExactly(zoe);
         assertThat(page.next()).isNull();
-        assertThat(service.findPage(null, page.previous(), 3).members()).hasSize(3).doesNotContain(zoe);
-        assertThat(service.findPageShowing(service.findByNumber(1), 3)).isEqualTo(service.findPage(null, null, 3));
+        assertThat(service.findPage(MemberOrder.BY_NAME, null, page.previous(), 3).members()).hasSize(3).doesNotContain(zoe);
+        assertThat(service.findPageShowing(service.findByNumber(1), 3)).isEqualTo(service.findPage(MemberOrder.BY_NAME, null, null, 3));
     }
 
     @Test
@@ -222,7 +278,7 @@ class MemberPersistenceIT {
     @Test
     void madeUpPagePositionsAreRejected() {
         for (String position : List.of("", "abc", "!!!", "bm90LWFuLW9iamVjdC1pZC1hdC1hbGwh")) {
-            assertThatThrownBy(() -> service.findPage(position, null, 3)).isInstanceOf(InvalidCursorException.class);
+            assertThatThrownBy(() -> service.findPage(MemberOrder.BY_NAME, position, null, 3)).isInstanceOf(InvalidPageException.class);
         }
     }
 

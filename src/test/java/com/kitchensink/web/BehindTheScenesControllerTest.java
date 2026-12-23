@@ -15,6 +15,7 @@ import com.kitchensink.insights.MongoInsights.IndexDetails;
 import com.kitchensink.insights.MongoInsights.QueryPlan;
 import com.kitchensink.insights.MongoInsights.StoredMember;
 import com.kitchensink.member.Member;
+import com.kitchensink.member.MemberOrder;
 import com.kitchensink.member.MemberPage;
 import com.kitchensink.member.MemberService;
 import com.kitchensink.security.SecurityConfig;
@@ -47,7 +48,7 @@ class BehindTheScenesControllerTest {
     @BeforeEach
     void setUp() {
         when(insights.indexes()).thenReturn(List.of(new IndexDetails("uk_members_email", "{\"email\": 1}", true)));
-        when(members.findPage(null, null, 10)).thenReturn(new MemberPage(List.of(), null, null));
+        when(members.findPage(MemberOrder.BY_NAME, null, null, 10)).thenReturn(new MemberPage(List.of(), null, null));
         when(insights.validationRules()).thenReturn("{}");
         when(insights.memberListPlan(10)).thenReturn(new QueryPlan(List.of("IXSCAN", "FETCH"), "by_name", 1, 1, 1));
     }

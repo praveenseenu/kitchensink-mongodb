@@ -35,17 +35,18 @@ public class MemberService {
     }
 
     /** The page after or before a position from an earlier page, or the first page if both are null. */
-    public MemberPage findPage(String after, String before, int size) {
+    public MemberPage findPage(MemberOrder order, String after, String before, int size) {
         if (after != null) {
-            return pages.after(MemberCursor.decode(after), size);
+            return pages.after(MemberCursor.decode(after, order.field()), order, size);
         }
-        return before == null ? pages.first(size) : pages.before(MemberCursor.decode(before), size);
+        return before == null ? pages.first(order, size)
+                : pages.before(MemberCursor.decode(before, order.field()), order, size);
     }
 
-    /** The first page if the member is on it, otherwise the page that starts with the member. */
+    /** Sorted by name: the first page if the member is on it, otherwise the page that starts with the member. */
     public MemberPage findPageShowing(Member member, int size) {
-        MemberPage first = pages.first(size);
-        return first.members().contains(member) ? first : pages.startingAt(member, size);
+        MemberPage first = pages.first(MemberOrder.BY_NAME, size);
+        return first.members().contains(member) ? first : pages.startingAt(member, MemberOrder.BY_NAME, size);
     }
 
     public long count() {

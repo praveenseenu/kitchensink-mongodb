@@ -85,11 +85,14 @@
             <!-- The roles repeat what the tags mean, because the phone layout's "display" changes would
                  otherwise hide the table structure from screen readers. -->
             <table role="table" aria-labelledby="members-heading" th:unless="${page.members.isEmpty()}">
-                <thead role="rowgroup">
+                <thead role="rowgroup" th:data-label="#{members.sort}">
                 <tr role="row">
-                    <th role="columnheader" scope="col" th:text="#{member.id}">ID</th>
-                    <th role="columnheader" scope="col" th:text="#{member.name}">Name</th>
-                    <th role="columnheader" scope="col" th:text="#{member.email}">Email</th>
+                    <th role="columnheader" scope="col" th:aria-sort="${order.ariaSort('id')}"><a class="sort"
+                            th:href="@{/(sort=${order.next('id')})}" th:text="#{member.id}">ID</a></th>
+                    <th role="columnheader" scope="col" th:aria-sort="${order.ariaSort('name')}"><a class="sort"
+                            th:href="@{/(sort=${order.next('name')})}" th:text="#{member.name}">Name</a></th>
+                    <th role="columnheader" scope="col" th:aria-sort="${order.ariaSort('email')}"><a class="sort"
+                            th:href="@{/(sort=${order.next('email')})}" th:text="#{member.email}">Email</a></th>
                     <th role="columnheader" scope="col" th:text="#{member.phone}">Phone</th>
                     <th role="columnheader" scope="col" th:text="#{member.restUrl}">REST URL</th>
                 </tr>
@@ -112,9 +115,9 @@
 
             <div class="pages" role="navigation" th:aria-label="#{members.pages}"
                  th:if="${page.previous != null or page.next != null}">
-                <a class="button button-outline" th:if="${page.previous}" th:href="@{/(before=${page.previous})}"
+                <a class="button button-outline" th:if="${page.previous}" th:href="@{/(before=${page.previous},sort=${order.text()})}"
                    th:text="#{members.previous}">Previous</a>
-                <a class="button button-outline page-next" th:if="${page.next}" th:href="@{/(after=${page.next})}"
+                <a class="button button-outline page-next" th:if="${page.next}" th:href="@{/(after=${page.next},sort=${order.text()})}"
                    th:text="#{members.next}">Next</a>
             </div>
         </section>

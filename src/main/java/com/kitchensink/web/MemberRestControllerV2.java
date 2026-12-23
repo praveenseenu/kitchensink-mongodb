@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.List;
 
 import com.kitchensink.member.Member;
+import com.kitchensink.member.MemberOrder;
 import com.kitchensink.member.MemberPage;
 import com.kitchensink.member.MemberRegistrationRequest;
 import com.kitchensink.member.MemberService;
@@ -34,9 +35,11 @@ public class MemberRestControllerV2 {
     }
 
     @GetMapping
-    public PageResource list(@RequestParam(required = false) String after,
-            @RequestParam(required = false) String before, @RequestParam(defaultValue = "20") int size) {
-        return PageResource.of(members.findPage(after, before, Math.clamp(size, 1, MAX_PAGE_SIZE)));
+    public PageResource list(@RequestParam(defaultValue = "name") String sort,
+            @RequestParam(required = false) String after, @RequestParam(required = false) String before,
+            @RequestParam(defaultValue = "20") int size) {
+        return PageResource.of(members.findPage(MemberOrder.parse(sort), after, before,
+                Math.clamp(size, 1, MAX_PAGE_SIZE)));
     }
 
     @GetMapping("/{id:[0-9a-f]{24}}")
@@ -60,7 +63,7 @@ public class MemberRestControllerV2 {
         }
     }
 
-    /** Pass {@code next} as {@code ?after=} or {@code previous} as {@code ?before=} to move between pages. */
+    /** Pass {@code next} as {@code ?after=} or {@code previous} as {@code ?before=} to move between pages, with the same sort. */
     record PageResource(List<MemberResource> members, String previous, String next) {
 
         static PageResource of(MemberPage page) {
