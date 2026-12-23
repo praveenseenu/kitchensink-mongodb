@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head(#{error.header})}"></head>
+<body class="centered-page">
+<main class="error-page">
+    <div th:replace="~{fragments :: brand}"></div>
+
+    <div class="card">
+        <p class="error-status" th:text="${status}">500</p>
+        <h1 th:text="#{error.header}">Something went wrong</h1>
+        <p class="error-reason" th:text="${error}">Internal Server Error</p>
+        <p class="description" th:switch="${status}">
+            <th:block th:case="403" th:text="#{error.help.forbidden}">Forbidden</th:block>
+            <th:block th:case="404" th:text="#{error.help.notFound}">Not found</th:block>
+            <th:block th:case="*" th:text="#{error.help.other}">Other</th:block>
+        </p>
+        <a class="button button-primary" th:href="@{/}" th:text="#{error.back}">Back to members</a>
+    </div>
+</main>
+</body>
+</html>

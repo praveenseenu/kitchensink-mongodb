@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head(#{login.header})}"></head>
+<body class="centered-page">
+<main class="login">
+    <div th:replace="~{fragments :: brand}"></div>
+
+    <div class="card" th:with="failed=${param.error != null}">
+        <h1 th:text="#{login.header}">Sign in</h1>
+        <p class="description" th:text="#{login.description}">Description</p>
+
+        <p id="login-error" class="alert alert-error" role="alert" th:if="${failed}" th:text="#{login.failure}">Failed</p>
+        <p class="alert alert-success" role="status" th:if="${param.logout}" th:text="#{login.loggedOut}">Signed out</p>
+
+        <form th:action="@{/login}" method="post">
+            <div class="field">
+                <label for="username" th:text="#{login.username}">Username</label>
+                <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none"
+                       spellcheck="false" required autofocus
+                       th:aria-describedby="${failed} ? 'login-error'">
+            </div>
+            <div class="field">
+                <label for="password" th:text="#{login.password}">Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required
+                       th:aria-describedby="${failed} ? 'login-error'">
+            </div>
+            <button type="submit" class="button button-primary button-block" th:text="#{action.login}">Sign in</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

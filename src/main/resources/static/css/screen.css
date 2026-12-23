@@ -1,0 +1,277 @@
+/* ---------- Design tokens ---------- */
+:root {
+  --green: #00684a;
+  --green-hover: #00543d;
+  --green-light: #eaf5f0;
+  --text: #1c2d38;
+  --text-muted: #56657a;
+  --page: #f7f9f8;
+  --surface: #ffffff;
+  --border: #e2e8e5;
+  --border-input: #84938d;
+  --error: #dc2626;
+  --error-text: #991b1b;
+  --error-light: #fef2f2;
+  --success: #15803d;
+  --success-text: #14532d;
+
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --text-small: .875rem;
+  --text-section: 1.25rem;
+  --text-page: 1.75rem;
+
+  --radius: 8px;
+  --radius-card: 12px;
+  --shadow: 0 1px 3px rgb(28 45 56 / 8%);
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: var(--text-page); line-height: 1.25; letter-spacing: -.015em; }
+h2 { font-size: var(--text-section); line-height: 1.35; }
+h3 { font-size: 1rem; }
+
+:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+
+.description { color: var(--text-muted); }
+
+/* ---------- Layout ---------- */
+.container { width: 100%; max-width: 1120px; margin: 0 auto; padding-inline: var(--space-5); }
+
+main.container { display: grid; gap: var(--space-5); padding-block: var(--space-6) var(--space-7); }
+main.container > * { min-width: 0; }
+
+.page-intro { display: grid; gap: var(--space-1); }
+
+.card {
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+}
+
+.section-header { margin-bottom: var(--space-5); }
+
+.section-header-split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+}
+
+/* ---------- Header and brand ---------- */
+.app-header { background: var(--surface); border-bottom: 1px solid var(--border); }
+
+.app-header-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.brand { display: flex; align-items: center; gap: var(--space-3); line-height: 1.25; }
+.brand-name, .brand-descriptor { display: block; }
+.brand-name { font-weight: 700; font-size: 1.0625rem; }
+.brand-descriptor { color: var(--text-muted); font-size: var(--text-small); }
+
+.brand-mark, .avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-weight: 700;
+}
+
+.brand-mark { background: var(--green); color: #fff; border-radius: var(--radius); }
+.avatar { background: var(--green-light); color: var(--green); border-radius: 50%; }
+
+.account { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.account-name { margin-right: var(--space-2); font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---------- Buttons ---------- */
+.button {
+  display: inline-block;
+  min-height: 2.75rem;
+  padding: .5625rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+
+.button-primary { background: var(--green); color: #fff; }
+.button-primary:hover { background: var(--green-hover); }
+.button-secondary { background: var(--surface); border-color: var(--border-input); color: var(--text); }
+.button-secondary:hover { background: var(--green-light); border-color: var(--green); }
+.button-block { width: 100%; }
+
+/* ---------- Forms ---------- */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.field label { display: block; margin-bottom: var(--space-1); font-weight: 600; }
+
+.field input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius);
+  color: var(--text);
+  font: inherit;
+  transition: border-color .15s;
+}
+
+.field input::placeholder { color: var(--text-muted); opacity: 1; }
+.field input:hover { border-color: var(--green); }
+.field input:focus { border-color: var(--green); outline: 3px solid rgb(0 104 74 / 35%); outline-offset: 0; }
+
+.field input[aria-invalid] { border-color: var(--error); background: var(--error-light); }
+.field input[aria-invalid]:focus { outline-color: rgb(220 38 38 / 35%); }
+
+.field-hint, .field-error { margin-top: var(--space-1); font-size: var(--text-small); }
+.field-hint { color: var(--text-muted); }
+.field-error { color: var(--error-text); font-weight: 600; }
+
+/* ---------- Alerts ---------- */
+.alert {
+  position: relative;
+  padding: var(--space-3) var(--space-4) var(--space-3) 3rem;
+  border: 1px solid;
+  border-radius: var(--radius);
+}
+
+/* A symbol as well as a colour. The empty text after "/" keeps it out of screen readers. */
+.alert::before {
+  position: absolute;
+  top: .875rem;
+  left: var(--space-4);
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  color: #fff;
+  font-size: .8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.alert-success { background: var(--green-light); border-color: var(--success); color: var(--success-text); font-weight: 600; }
+.alert-success::before { background: var(--success); content: "\2713"; content: "\2713" / ""; }
+.alert-error { background: var(--error-light); border-color: var(--error); color: var(--error-text); }
+.alert-error::before { background: var(--error); content: "!"; content: "!" / ""; }
+
+form > .alert { margin-bottom: var(--space-5); }
+
+/* ---------- Members table ---------- */
+table { width: 100%; border-collapse: collapse; }
+
+th, td { padding: .875rem var(--space-4); text-align: left; border-bottom: 1px solid var(--border); }
+th { background: var(--page); color: var(--text-muted); font-size: var(--text-small); font-weight: 600; }
+td { overflow-wrap: anywhere; }
+tbody tr { transition: background-color .15s; }
+tbody tr:hover { background: var(--green-light); }
+tbody tr:last-child td { border-bottom: 0; }
+
+.cell-id { color: var(--text-muted); }
+.cell-id, .cell-phone { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cell-name { font-weight: 600; }
+
+.api-link { color: var(--text-muted); font-size: var(--text-small); }
+
+.rest-link { color: var(--green); font: var(--text-small)/1.5 var(--mono); text-decoration: none; white-space: nowrap; }
+.rest-link::after { content: " \2197"; content: " \2197" / ""; }
+.rest-link:hover { text-decoration: underline; }
+
+/* ---------- Empty state ---------- */
+.empty-state { display: grid; justify-items: center; gap: var(--space-1); padding: var(--space-6) var(--space-4); text-align: center; }
+
+/* A person, drawn with a circle and a half circle. */
+.empty-icon {
+  position: relative;
+  width: 4rem;
+  height: 4rem;
+  margin-bottom: var(--space-3);
+  overflow: hidden;
+  background: var(--green-light);
+  border-radius: 50%;
+}
+
+.empty-icon::before, .empty-icon::after { position: absolute; left: 50%; background: var(--green); content: ""; transform: translateX(-50%); }
+.empty-icon::before { top: .875rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; }
+.empty-icon::after { top: 2.5rem; width: 2.5rem; height: 2.5rem; border-radius: 50%; }
+
+/* ---------- Login and error pages ---------- */
+.centered-page { display: grid; min-height: 100vh; padding: var(--space-5); border-top: 4px solid var(--green); }
+.centered-page main { display: grid; gap: var(--space-5); width: 100%; margin: auto; }
+.centered-page .card { padding: var(--space-6); }
+
+.login { max-width: 27rem; }
+.login h1 + .description { margin: var(--space-1) 0 var(--space-5); }
+.login .alert, .login .field { margin-bottom: var(--space-5); }
+
+.error-page { max-width: 34rem; }
+.error-status { color: var(--green); font-size: 3.5rem; font-weight: 700; line-height: 1; margin-bottom: var(--space-3); }
+.error-reason { margin: var(--space-1) 0 var(--space-4); font-weight: 600; }
+.error-page .button { margin-top: var(--space-5); }
+
+/* ---------- Tablet ---------- */
+@media (max-width: 860px) {
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Phone and small tablet ---------- */
+@media (max-width: 720px) {
+  .container { padding-inline: var(--space-4); }
+  .card, .centered-page .card { padding: var(--space-4); }
+  .centered-page { padding: var(--space-4); }
+  .form-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  #register { width: 100%; }
+  .account { flex: 1 1 auto; }
+  .account .button { margin-left: auto; }
+
+  /* Each member becomes a card, with the column names shown beside the values. */
+  table, tbody, tr, td { display: block; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  tbody tr { padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
+  tbody tr:last-child { border-bottom: 0; padding-bottom: 0; }
+  tbody tr:hover { background: none; }
+  td { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--space-3); padding: var(--space-1) 0; border: 0; }
+  td::before { color: var(--text-muted); content: attr(data-label); font-size: var(--text-small); font-weight: 400; line-height: 1.7; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

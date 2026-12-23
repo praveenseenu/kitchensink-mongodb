@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!-- Parts shared by every page. -->
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${title} · Kitchensink|">Kitchensink</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <link rel="stylesheet" th:href="@{/css/screen.css}">
+</head>
+<body>
+<div class="brand" th:fragment="brand">
+    <span class="brand-mark" aria-hidden="true">K</span>
+    <span>
+        <span class="brand-name">Kitchensink</span>
+        <span class="brand-descriptor" th:text="#{app.descriptor}">Member Management</span>
+    </span>
+</div>
+</body>
+</html>

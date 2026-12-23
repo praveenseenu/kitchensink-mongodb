@@ -1,0 +1,11 @@
+# Local development and demos only. Never enable this profile in a shared environment:
+# these passwords are public.
+app:
+  security:
+    bootstrap-users:
+      - username: admin
+        password: admin-local-only
+        roles: [ADMIN]
+      - username: viewer
+        password: viewer-local-only
+        roles: [USER]
