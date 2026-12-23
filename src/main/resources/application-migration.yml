@@ -1,0 +1,3 @@
+# Copies members from the legacy database, compares, and stops. See docs/MIGRATION.md.
+server:
+  port: 0

@@ -16,5 +16,23 @@
         <span class="brand-descriptor" th:text="#{app.descriptor}">Member Management</span>
     </span>
 </div>
+
+<header class="app-header" th:fragment="app-header(active)">
+    <div class="container app-header-content">
+        <div th:replace="~{:: brand}"></div>
+        <nav th:if="${showBehindTheScenes}" th:aria-label="#{nav.label}">
+            <a th:href="@{/}" th:text="#{members.header}"
+               th:aria-current="${active == 'members'} ? 'page'">Members</a>
+            <a th:href="@{/behind-the-scenes}" th:text="#{scenes.header}"
+               th:aria-current="${active == 'scenes'} ? 'page'">Behind the scenes</a>
+        </nav>
+        <form class="account" th:action="@{/logout}" method="post">
+            <span class="avatar" aria-hidden="true"
+                  th:text="${#strings.toUpperCase(#strings.substring(username, 0, 1))}">A</span>
+            <span class="account-name" th:text="${username}">admin</span>
+            <button type="submit" class="button button-outline" th:text="#{action.logout}">Sign out</button>
+        </form>
+    </div>
+</header>
 </body>
 </html>

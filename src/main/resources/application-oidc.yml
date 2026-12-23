@@ -1,0 +1,18 @@
+# Company sign-in with OpenID Connect, instead of accounts stored in MongoDB. See the README.
+spring:
+  security:
+    oauth2:
+      client:
+        registration:
+          company:
+            client-id: ${COMPANY_CLIENT_ID}
+            client-secret: ${COMPANY_CLIENT_SECRET}
+            scope: [openid, profile]
+        provider:
+          company:
+            issuer-uri: ${COMPANY_ISSUER_URI}
+            user-name-attribute: preferred_username
+      resourceserver:
+        jwt:
+          issuer-uri: ${COMPANY_ISSUER_URI}
+          audiences: kitchensink-api   # refuse tokens the provider issued for other applications

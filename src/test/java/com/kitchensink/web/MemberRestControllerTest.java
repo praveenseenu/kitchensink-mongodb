@@ -16,9 +16,12 @@ import java.util.List;
 import com.kitchensink.config.WebConfig;
 import com.kitchensink.member.EmailAlreadyRegisteredException;
 import com.kitchensink.member.Member;
+import com.kitchensink.member.InvalidCursorException;
 import com.kitchensink.member.MemberNotFoundException;
+import com.kitchensink.member.MemberPage;
 import com.kitchensink.member.MemberService;
 import com.kitchensink.security.SecurityConfig;
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -31,7 +34,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-@WebMvcTest(MemberRestController.class)
+@WebMvcTest({MemberRestController.class, MemberRestControllerV2.class})
 @Import({SecurityConfig.class, WebConfig.class})
 class MemberRestControllerTest {
 
@@ -64,7 +67,7 @@ class MemberRestControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void userCanRead() throws Exception {
-        when(members.findAll()).thenReturn(List.of(new Member(1L, "Jane Doe", "jane@x.com", "2125551234")));
+        when(members.findAll()).thenReturn(List.of(new Member(new ObjectId(), 1, "Jane Doe", "jane@x.com", "2125551234")));
 
         mvc.perform(get("/rest/members"))
                 .andExpect(status().isOk())
@@ -117,7 +120,7 @@ class MemberRestControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void unknownAndImpossibleIdsAreNotFound() throws Exception {
-        when(members.findById(999)).thenThrow(new MemberNotFoundException(999));
+        when(members.findByNumber(999)).thenThrow(new MemberNotFoundException(999));
 
         mvc.perform(get("/rest/members/999")).andExpect(status().isNotFound());
         mvc.perform(get("/rest/members/abc")).andExpect(status().isNotFound());
@@ -140,6 +143,46 @@ class MemberRestControllerTest {
 
         mvc.perform(get("/rest/members")).andExpect(status().isInternalServerError())
                 .andExpect(content().json("{\"error\":\"Unexpected error\"}"));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void versionTwoReturnsPages() throws Exception {
+        Member jane = new Member(new ObjectId(), 1, "Jane Doe", "jane@x.com", "2125551234");
+        when(members.findPage("here", null, 20)).thenReturn(new MemberPage(List.of(jane), "back", null));
+        when(members.findPage(null, null, 100)).thenReturn(new MemberPage(List.of(), null, null));
+        when(members.findPage("broken", null, 20)).thenThrow(new InvalidCursorException());
+
+        mvc.perform(get("/rest/v2/members").param("after", "here")).andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"members":[{"id":"%s","number":1,"name":"Jane Doe","email":"jane@x.com",
+                         "phoneNumber":"2125551234"}],"previous":"back","next":null}""".formatted(jane.id())));
+        // Nobody can ask for everything at once.
+        mvc.perform(get("/rest/v2/members").param("size", "1000000")).andExpect(jsonPath("$.members").isEmpty());
+        mvc.perform(get("/rest/v2/members").param("size", "many")).andExpect(status().isBadRequest());
+        mvc.perform(get("/rest/v2/members").param("after", "broken")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void versionTwoRegistersAndSaysWhere() throws Exception {
+        ObjectId id = new ObjectId();
+        Member jane = new Member(id, 1, "Jane Doe", "jane@x.com", "2125551234");
+        when(members.register(any())).thenReturn(jane);
+        when(members.findById(id)).thenReturn(jane);
+
+        mvc.perform(post("/rest/v2/members").contentType(MediaType.APPLICATION_JSON).content(VALID))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/rest/v2/members/" + id));
+        mvc.perform(get("/rest/v2/members/" + id)).andExpect(jsonPath("$.number").value(1));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void versionTwoNeedsTheAdminRoleToRegister() throws Exception {
+        mvc.perform(post("/rest/v2/members").contentType(MediaType.APPLICATION_JSON).content(VALID))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(members);
     }
 
     private static MockHttpServletRequestBuilder register(String json) {

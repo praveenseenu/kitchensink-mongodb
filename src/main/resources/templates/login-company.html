@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head(#{login.header})}"></head>
+<body class="centered-page">
+<main class="login">
+    <div th:replace="~{fragments :: brand}"></div>
+
+    <div class="card">
+        <h1 th:text="#{login.header}">Sign in</h1>
+        <p class="description" th:text="#{login.company.description}">Description</p>
+
+        <p class="alert alert-error" role="alert" th:if="${param.error != null}" th:text="#{login.company.failure}">Failed</p>
+        <p class="alert alert-success" role="status" th:if="${param.logout}" th:text="#{login.loggedOut}">Signed out</p>
+
+        <a class="button button-primary button-block" th:href="@{/oauth2/authorization/company}"
+           th:text="#{action.login.company}">Continue with company account</a>
+    </div>
+</main>
+</body>
+</html>

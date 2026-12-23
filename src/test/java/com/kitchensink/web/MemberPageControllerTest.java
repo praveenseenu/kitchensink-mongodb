@@ -18,10 +18,14 @@ import java.util.List;
 
 import com.kitchensink.config.WebConfig;
 import com.kitchensink.member.EmailAlreadyRegisteredException;
+import com.kitchensink.member.InvalidCursorException;
 import com.kitchensink.member.Member;
+import com.kitchensink.member.MemberPage;
 import com.kitchensink.member.MemberRegistrationRequest;
 import com.kitchensink.member.MemberService;
 import com.kitchensink.security.SecurityConfig;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -43,6 +47,11 @@ class MemberPageControllerTest {
     @MockitoBean
     private UserDetailsService users;
 
+    @BeforeEach
+    void noMembers() {
+        when(members.findPage(null, null, 10)).thenReturn(new MemberPage(List.of(), null, null));
+    }
+
     @Test
     void anonymousIsSentToLogin() throws Exception {
         mvc.perform(get("/")).andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/login"));
@@ -52,7 +61,7 @@ class MemberPageControllerTest {
     @Test
     @WithMockUser(roles = "USER")
     void userSeesMembersButNoForm() throws Exception {
-        when(members.findAll()).thenReturn(List.of(new Member(1L, "<b>Jane</b>", "jane@x.com", "2125551234")));
+        when(members.findPage(null, null, 10)).thenReturn(page(member(1, "<b>Jane</b>"), null, null));
 
         mvc.perform(get("/"))
                 .andExpect(status().isOk())
@@ -72,8 +81,10 @@ class MemberPageControllerTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void registersAndRedirects() throws Exception {
+        when(members.register(any())).thenReturn(member(7, "Jane Doe"));
+
         mvc.perform(register("Jane Doe").with(csrf()))
-                .andExpect(redirectedUrl("/")).andExpect(flash().attribute("registered", true));
+                .andExpect(redirectedUrl("/")).andExpect(flash().attribute("registeredNumber", 7L));
         verify(members).register(new MemberRegistrationRequest("Jane Doe", "jane@x.com", "2125551234"));
     }
 
@@ -112,6 +123,53 @@ class MemberPageControllerTest {
     @WithMockUser(roles = "USER")
     void legacyPageAddressStillWorks() throws Exception {
         mvc.perform(get("/index.jsf")).andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void demoPageDoesNotExistOutsideTheLocalProfile() throws Exception {
+        mvc.perform(get("/")).andExpect(content().string(not(containsString("behind-the-scenes"))));
+        mvc.perform(get("/behind-the-scenes")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void showsTheStoredDocumentAfterRegistering() throws Exception {
+        Member jane = member(7, "Jane Doe");
+        when(members.findByNumber(7)).thenReturn(jane);
+        when(members.findPageShowing(jane, 10)).thenReturn(page(jane, null, null));
+
+        mvc.perform(get("/").flashAttr("registeredNumber", 7L))
+                .andExpect(content().string(containsString("Successfully registered!")))
+                .andExpect(content().string(containsString(jane.id().toHexString())))
+                .andExpect(content().string(containsString("class=\"badge\"")));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void linksToTheNeighbouringPages() throws Exception {
+        when(members.findPage("here", null, 10)).thenReturn(page(member(1, "Jane"), "back", "on"));
+
+        mvc.perform(get("/").param("after", "here"))
+                .andExpect(content().string(containsString("?before=back")))
+                .andExpect(content().string(containsString("?after=on")));
+        mvc.perform(get("/")).andExpect(content().string(not(containsString("?after="))));
+    }
+
+    @Test
+    @WithMockUser(roles = "USER")
+    void brokenPageLinkGoesToTheFirstPage() throws Exception {
+        when(members.findPage("broken", null, 10)).thenThrow(new InvalidCursorException());
+
+        mvc.perform(get("/").param("after", "broken")).andExpect(redirectedUrl("/"));
+    }
+
+    private static Member member(long number, String name) {
+        return new Member(new ObjectId(), number, name, "jane@x.com", "2125551234");
+    }
+
+    private static MemberPage page(Member member, String previous, String next) {
+        return new MemberPage(List.of(member), previous, next);
     }
 
     private static MockHttpServletRequestBuilder register(String name) {

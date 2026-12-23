@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head(#{scenes.header})}"></head>
+<body>
+<header th:replace="~{fragments :: app-header('scenes')}"></header>
+<main>
+<div class="container content">
+    <div>
+        <h1 th:text="#{scenes.header}">Behind the scenes</h1>
+        <p class="description" th:text="#{scenes.description}">Description</p>
+    </div>
+
+    <section class="card card-tinted" aria-labelledby="journey-heading">
+        <div class="section-header">
+            <h2 id="journey-heading" th:text="#{scenes.journey.header}">Journey of a registration</h2>
+            <p class="description" th:text="#{scenes.journey.description}">Description</p>
+        </div>
+        <ol class="journey" role="list">
+            <li>
+                <h3 th:text="#{scenes.step.security}">Step</h3>
+                <p th:text="#{scenes.step.security.text}">Text</p>
+                <code>SecurityConfig</code>
+            </li>
+            <li>
+                <h3 th:text="#{scenes.step.validate}">Step</h3>
+                <p th:text="#{scenes.step.validate.text}">Text</p>
+                <code>MemberRegistration<wbr>Request</code>
+            </li>
+            <li>
+                <h3 th:text="#{scenes.step.email}">Step</h3>
+                <p th:text="#{scenes.step.email.text}">Text</p>
+                <code>MemberService</code>
+            </li>
+            <li>
+                <h3 th:text="#{scenes.step.id}">Step</h3>
+                <p th:text="#{scenes.step.id.text}">Text</p>
+                <code>MemberNumbers</code>
+            </li>
+            <li>
+                <h3 th:text="#{scenes.step.insert}">Step</h3>
+                <p th:text="#{scenes.step.insert.text}">Text</p>
+                <code>MemberRepository</code>
+            </li>
+            <li>
+                <h3 th:text="#{scenes.step.index}">Step</h3>
+                <p th:text="#{scenes.step.index.text}">Text</p>
+                <code>uk_members_email</code>
+            </li>
+        </ol>
+    </section>
+
+    <section class="card" aria-labelledby="data-heading">
+        <div class="section-header">
+            <h2 id="data-heading" th:text="#{scenes.data.header}">Newest member</h2>
+            <p class="description" th:text="#{scenes.data.description}">Description</p>
+        </div>
+        <p th:unless="${newest}" th:text="#{members.empty}">No registered members.</p>
+        <div class="two-columns" th:if="${newest}">
+            <div>
+                <h3 th:text="#{scenes.data.before}">Before</h3>
+                <pre class="old" th:with="m=${newest.member}">select * from Member where id = [[${m.number}]];
+
+id            [[${m.number}]]
+name          [[${m.name}]]
+email         [[${m.email}]]
+phone_number  [[${m.phoneNumber}]]</pre>
+            </div>
+            <div>
+                <h3 th:text="#{scenes.data.after}">Now</h3>
+                <pre class="document">db.members.findOne({ number: [[${newest.member.number}]] })
+
+[[${newest.json}]]</pre>
+            </div>
+        </div>
+        <p class="note" th:text="#{scenes.data.note}">Note</p>
+    </section>
+
+    <section class="card" aria-labelledby="plan-heading">
+        <div class="section-header">
+            <h2 id="plan-heading" th:text="#{scenes.plan.header}">Query plan</h2>
+            <p class="description" th:text="#{scenes.plan.description}">Description</p>
+        </div>
+        <dl class="facts">
+            <div><dt th:text="#{scenes.plan.stages}">Stages</dt><dd th:text="${#strings.listJoin(plan.stages, ' → ')}">IXSCAN</dd></div>
+            <div><dt th:text="#{scenes.plan.keys}">Keys</dt><dd th:text="${plan.keysExamined}">1</dd></div>
+            <div><dt th:text="#{scenes.plan.documents}">Documents</dt><dd th:text="${plan.documentsExamined}">1</dd></div>
+            <div><dt th:text="#{scenes.plan.returned}">Returned</dt><dd th:text="${plan.returned}">1</dd></div>
+        </dl>
+        <p class="alert alert-success" th:unless="${plan.sortsInMemory()}"><span th:text="#{scenes.plan.good}">Good</span> <code th:text="${plan.index}">index</code></p>
+        <p class="alert alert-error" th:if="${plan.sortsInMemory()}" th:text="#{scenes.plan.bad}">Bad</p>
+    </section>
+
+    <section class="card" aria-labelledby="rules-heading">
+        <div class="section-header">
+            <h2 id="rules-heading" th:text="#{scenes.rules.header}">Rules</h2>
+            <p class="description" th:text="#{scenes.rules.description}">Description</p>
+        </div>
+        <div class="two-columns">
+            <div>
+                <h3 id="indexes-heading" th:text="#{scenes.rules.indexes}">Indexes</h3>
+                <table role="table" aria-labelledby="indexes-heading">
+                    <thead role="rowgroup">
+                    <tr role="row">
+                        <th role="columnheader" scope="col" th:text="#{scenes.rules.index}">Index</th>
+                        <th role="columnheader" scope="col" th:text="#{scenes.rules.key}">Key</th>
+                        <th role="columnheader" scope="col" th:text="#{scenes.rules.unique}">Unique</th>
+                    </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                    <tr role="row" th:each="index : ${indexes}">
+                        <td role="cell" th:data-label="#{scenes.rules.index}" th:text="${index.name}">name</td>
+                        <td role="cell" th:data-label="#{scenes.rules.key}"><code th:text="${index.key}">key</code></td>
+                        <td role="cell" th:data-label="#{scenes.rules.unique}" th:text="${index.unique} ? '✓' : '–'">–</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div>
+                <h3 th:text="#{scenes.rules.schema}">Validation rules</h3>
+                <pre class="scroll" tabindex="0" th:text="${validationRules}">{}</pre>
+            </div>
+        </div>
+    </section>
+
+    <section class="card" aria-labelledby="map-heading">
+        <div class="section-header">
+            <h2 id="map-heading" th:text="#{scenes.map.header}">What replaced what</h2>
+            <p class="description" th:text="#{scenes.map.description}">Description</p>
+        </div>
+        <table role="table" aria-labelledby="map-heading">
+            <thead role="rowgroup">
+            <tr role="row">
+                <th role="columnheader" scope="col" th:text="#{scenes.map.legacy}">Legacy</th>
+                <th role="columnheader" scope="col" th:text="#{scenes.map.now}">Now</th>
+            </tr>
+            </thead>
+            <tbody role="rowgroup">
+            <tr role="row">
+                <td role="cell" th:data-label="#{scenes.map.legacy}">JBoss EAP + WAR</td>
+                <td role="cell" th:data-label="#{scenes.map.now}"><code>Spring Boot + jar</code></td>
+            </tr>
+            <tr role="row">
+                <td role="cell" th:data-label="#{scenes.map.legacy}">JSF, MemberController</td>
+                <td role="cell" th:data-label="#{scenes.map.now}"><code>Thymeleaf, MemberPageController</code></td>
+            </tr>
+            <tr role="row">
+                <td role="cell" th:data-label="#{scenes.map.legacy}">JAX-RS, MemberResourceRESTService</td>
+                <td role="cell" th:data-label="#{scenes.map.now}"><code>Spring MVC, MemberRestController</code></td>
+            </tr>
+            <tr role="row">
+                <td role="cell" th:data-label="#{scenes.map.legacy}">@Stateless EJB, MemberRegistration</td>
+                <td role="cell" th:data-label="#{scenes.map.now}"><code>@Service, MemberService</code></td>
+            </tr>
+            <tr role="row">
+                <td role="cell" th:data-label="#{scenes.map.legacy}">JPA, EntityManager</td>
+                <td role="cell" th:data-label="#{scenes.map.now}"><code>Spring Data, MemberRepository</code></td>
+            </tr>
+            <tr role="row">
+                <td role="cell" th:data-label="#{scenes.map.legacy}">@GeneratedValue</td>
+                <td role="cell" th:data-label="#{scenes.map.now}"><code>ObjectId, MemberNumbers</code></td>
+            </tr>
+            <tr role="row">
+                <td role="cell" th:data-label="#{scenes.map.legacy}">@UniqueConstraint</td>
+                <td role="cell" th:data-label="#{scenes.map.now}"><code>uk_members_email</code></td>
+            </tr>
+            <tr role="row">
+                <td role="cell" th:data-label="#{scenes.map.legacy}">hbm2ddl</td>
+                <td role="cell" th:data-label="#{scenes.map.now}"><code>MemberCollectionInitializer</code></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</main>
+</body>
+</html>

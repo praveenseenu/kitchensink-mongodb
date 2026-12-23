@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
+import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,29 +26,31 @@ class MemberServiceTest {
     @Mock
     private MemberRepository repository;
     @Mock
-    private MemberIdGenerator idGenerator;
+    private MemberNumbers numbers;
+    @Mock
+    private MemberPageReader pages;
     private MemberService service;
 
     @BeforeEach
     void setUp() {
-        service = new MemberService(repository, idGenerator);
+        service = new MemberService(repository, numbers, pages);
     }
 
     @Test
-    void registersWithGeneratedId() {
-        Member expected = new Member(7L, "Jane Doe", "jane@x.com", "2125551234");
-        when(idGenerator.next()).thenReturn(7L);
-        when(repository.insert(expected)).thenReturn(expected);
+    void registersWithTheNextNumber() {
+        Member stored = member(7);
+        when(numbers.next()).thenReturn(7L);
+        when(repository.insert(new Member(null, 7, "Jane Doe", "jane@x.com", "2125551234"))).thenReturn(stored);
 
-        assertThat(service.register(JANE)).isEqualTo(expected);
+        assertThat(service.register(JANE)).isEqualTo(stored);
     }
 
     @Test
-    void rejectsKnownEmailWithoutUsingUpAnId() {
+    void rejectsKnownEmailWithoutUsingUpANumber() {
         when(repository.existsByEmail("jane@x.com")).thenReturn(true);
 
         assertThatThrownBy(() -> service.register(JANE)).isInstanceOf(EmailAlreadyRegisteredException.class);
-        verify(idGenerator, never()).next();
+        verify(numbers, never()).next();
     }
 
     @Test
@@ -59,7 +62,19 @@ class MemberServiceTest {
     }
 
     @Test
-    void doesNotBlameTheEmailForAnIdCollision() {
+    void takesNewNumbersWhenAnImportAlreadyUsedTheReservedOnes() {
+        Member stored = member(501);
+        when(numbers.next()).thenReturn(2L, 501L);
+        when(repository.insert(any(Member.class)))
+                .thenThrow(new DuplicateKeyException("E11000 duplicate key error index: uk_members_number dup key"))
+                .thenReturn(stored);
+
+        assertThat(service.register(JANE)).isEqualTo(stored);
+        verify(numbers).discardBlock();
+    }
+
+    @Test
+    void doesNotBlameTheEmailForAnotherConflict() {
         when(repository.insert(any(Member.class))).thenThrow(
                 new DuplicateKeyException("E11000 duplicate key error index: _id_ dup key"));
 
@@ -67,9 +82,16 @@ class MemberServiceTest {
     }
 
     @Test
-    void unknownIdIsNotFound() {
-        when(repository.findById(99L)).thenReturn(Optional.empty());
+    void unknownMemberIsNotFound() {
+        ObjectId id = new ObjectId();
+        when(repository.findById(id)).thenReturn(Optional.empty());
+        when(repository.findByNumber(99)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.findById(99)).isInstanceOf(MemberNotFoundException.class);
+        assertThatThrownBy(() -> service.findById(id)).isInstanceOf(MemberNotFoundException.class);
+        assertThatThrownBy(() -> service.findByNumber(99)).isInstanceOf(MemberNotFoundException.class);
+    }
+
+    private static Member member(long number) {
+        return new Member(new ObjectId(), number, "Jane Doe", "jane@x.com", "2125551234");
     }
 }

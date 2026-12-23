@@ -21,7 +21,7 @@ public class DemoDataInitializer implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         if (members.count() == 0) {
-            members.insert(new Member(0L, "John Smith", "john.smith@mailinator.com", "2125551212"));
+            members.insert(new Member(null, 0, "John Smith", "john.smith@mailinator.com", "2125551212"));
         }
     }
 }

@@ -20,6 +20,11 @@ class ArchitectureTest {
     static final ArchRule membersDoNotKnowAboutTheWeb = noClasses().that().resideInAPackage("..member..")
             .should().dependOnClassesThat().resideInAnyPackage("..web..", "..security..", "jakarta.servlet..");
 
+    /** So the migration package, and its relational database driver, can be deleted after the switch. */
+    @ArchTest
+    static final ArchRule nothingDependsOnTheMigration = noClasses().that().resideOutsideOfPackage("..migration..")
+            .should().dependOnClassesThat().resideInAnyPackage("..migration..", "org.springframework.jdbc..");
+
     @ArchTest
     static final ArchRule webGoesThroughTheService = noClasses().that().resideInAPackage("..web..")
             .should().dependOnClassesThat().haveSimpleNameEndingWith("Repository");

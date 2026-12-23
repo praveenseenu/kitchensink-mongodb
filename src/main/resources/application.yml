@@ -12,7 +12,7 @@ spring:
     name: kitchensink
   mongodb:
     # The short timeout makes requests fail quickly, instead of hanging for 30s, when MongoDB is down.
-    uri: ${MONGODB_URI:mongodb://localhost:27017/kitchensink?serverSelectionTimeoutMS=3000}
+    uri: ${MONGODB_URI:mongodb://localhost:27017/kitchensink?directConnection=true&serverSelectionTimeoutMS=3000}
   messages:
     fallback-to-system-locale: false
     always-use-message-format: true

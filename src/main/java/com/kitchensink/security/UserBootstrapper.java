@@ -4,12 +4,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /** Creates the configured accounts. Existing accounts, and their passwords, are never changed. */
 @Component
+@Profile("!oidc")
 public class UserBootstrapper implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(UserBootstrapper.class);

@@ -13,12 +13,19 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 
 /**
- * 401 for missing or wrong credentials. Accounts live in MongoDB, so when it is down the credentials
- * could not be checked at all; answering 401 then would wrongly tell clients their password is bad.
+ * 401 for missing or wrong credentials. When MongoDB or the identity provider is down, the
+ * credentials could not be checked at all; answering 401 then would wrongly tell clients their password is bad.
  */
 class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
     private static final Logger log = LoggerFactory.getLogger(RestAuthenticationEntryPoint.class);
+
+    private final String challenge;
+
+    /** @param challenge tells clients which kind of credentials to send */
+    RestAuthenticationEntryPoint(String challenge) {
+        this.challenge = challenge;
+    }
 
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException e)
@@ -27,7 +34,7 @@ class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
             log.error("Could not check credentials", e);
             write(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "Service temporarily unavailable");
         } else {
-            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Basic realm=\"kitchensink\"");
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
             write(response, HttpServletResponse.SC_UNAUTHORIZED, "Authentication required");
         }
     }

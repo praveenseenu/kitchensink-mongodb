@@ -1,119 +1,124 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}">
 <head th:replace="~{fragments :: head(#{members.header})}"></head>
-<body>
-<header class="app-header">
-    <div class="container app-header-content">
-        <div th:replace="~{fragments :: brand}"></div>
-        <form class="account" th:action="@{/logout}" method="post">
-            <span class="avatar" aria-hidden="true"
-                  th:text="${#strings.toUpperCase(#strings.substring(username, 0, 1))}">A</span>
-            <span class="account-name" th:text="${username}">admin</span>
-            <button type="submit" class="button button-secondary" th:text="#{action.logout}">Sign out</button>
-        </form>
-    </div>
-</header>
+<body th:class="${canRegister} ? 'split'">
+<header th:replace="~{fragments :: app-header('members')}"></header>
 
-<main class="container">
-    <div class="page-intro">
-        <h1 th:text="#{registration.header}">Member Registration</h1>
-        <p class="description"><span th:text="#{welcome.header}">Welcome</span> <span th:text="#{welcome.message}">Message</span></p>
-    </div>
+<main>
+    <div class="container content">
+        <div th:unless="${canRegister}">
+            <h1 th:text="#{registration.header}">Member Registration</h1>
+            <p class="description"><span th:text="#{welcome.header}">Welcome</span> <span th:text="#{welcome.message}">Message</span></p>
+        </div>
 
-    <p class="alert alert-success" role="status" th:if="${registered}" th:text="#{registration.success}">Registered</p>
+        <p class="alert alert-success" role="status" th:if="${registered}">
+            <span th:text="#{registration.success}">Registered</span>
+            <code class="receipt" th:object="${registered}">{ _id: ObjectId("[[*{id}]]"), number: [[*{number}]], name: "[[*{name}]]", email: "[[*{email}]]", phoneNumber: "[[*{phoneNumber}]]" }</code>
+        </p>
 
-    <section class="card" aria-labelledby="reg-heading" th:if="${canRegister}">
-        <div class="section-header">
-            <h2 id="reg-heading" th:text="#{registration.form.header}">Register a new member</h2>
+        <section class="card card-tinted compose" aria-labelledby="reg-heading" th:if="${canRegister}">
+            <h1 id="reg-heading" th:text="#{registration.header}">Member Registration</h1>
             <p class="description" th:text="#{registration.description}">Description</p>
-        </div>
 
-        <form id="reg" th:action="@{/members}" th:object="${newMember}" method="post">
-            <p class="alert alert-error" role="alert" th:if="${#fields.hasAnyErrors()}">
-                <strong th:text="#{registration.failure}">Registration failed:</strong>
-                <span th:text="#{registration.failure.help}">check the highlighted fields.</span>
-            </p>
+            <form id="reg" th:action="@{/members}" th:object="${newMember}" method="post">
+                <p class="alert alert-error" role="alert" th:if="${#fields.hasAnyErrors()}">
+                    <strong th:text="#{registration.failure}">Registration failed:</strong>
+                    <span th:text="#{registration.failure.help}">check the highlighted fields.</span>
+                </p>
 
-            <div class="form-grid">
-                <div class="field" th:with="invalid=${#fields.hasErrors('name')}">
-                    <label for="name" th:text="#{member.name}">Name</label>
-                    <input id="name" type="text" autocomplete="off" aria-required="true" th:field="*{name}"
-                           th:placeholder="#{member.name.placeholder}"
-                           th:aria-invalid="${invalid} ? 'true'"
-                           th:aria-describedby="${invalid} ? 'name-error name-hint' : 'name-hint'">
-                    <p id="name-error" class="field-error" th:if="${invalid}" th:errors="*{name}">Error</p>
-                    <p id="name-hint" class="field-hint" th:text="#{member.name.hint}">Hint</p>
+                <div class="form-grid">
+                    <div class="field" th:with="invalid=${#fields.hasErrors('name')}">
+                        <label for="name" th:text="#{member.name}">Name</label>
+                        <input id="name" type="text" autocomplete="off" aria-required="true" th:field="*{name}"
+                               th:placeholder="#{member.name.placeholder}"
+                               th:aria-invalid="${invalid} ? 'true'"
+                               th:aria-describedby="${invalid} ? 'name-error name-hint' : 'name-hint'">
+                        <p id="name-error" class="field-error" th:if="${invalid}" th:errors="*{name}">Error</p>
+                        <p id="name-hint" class="field-hint" th:text="#{member.name.hint}">Hint</p>
+                    </div>
+
+                    <div class="field" th:with="invalid=${#fields.hasErrors('email')}">
+                        <label for="email" th:text="#{member.email}">Email</label>
+                        <input id="email" type="text" inputmode="email" autocomplete="off" autocapitalize="none"
+                               spellcheck="false" aria-required="true" th:field="*{email}"
+                               th:placeholder="#{member.email.placeholder}"
+                               th:aria-invalid="${invalid} ? 'true'"
+                               th:aria-describedby="${invalid} ? 'email-error email-hint' : 'email-hint'">
+                        <p id="email-error" class="field-error" th:if="${invalid}" th:errors="*{email}">Error</p>
+                        <p id="email-hint" class="field-hint" th:text="#{member.email.hint}">Hint</p>
+                    </div>
+
+                    <div class="field" th:with="invalid=${#fields.hasErrors('phoneNumber')}">
+                        <label for="phoneNumber" th:text="#{member.phone}">Phone</label>
+                        <input id="phoneNumber" type="text" inputmode="tel" autocomplete="off" aria-required="true"
+                               th:field="*{phoneNumber}"
+                               th:placeholder="#{member.phone.placeholder}"
+                               th:aria-invalid="${invalid} ? 'true'"
+                               th:aria-describedby="${invalid} ? 'phone-error phone-hint' : 'phone-hint'">
+                        <p id="phone-error" class="field-error" th:if="${invalid}" th:errors="*{phoneNumber}">Error</p>
+                        <p id="phone-hint" class="field-hint" th:text="#{member.phone.hint}">Hint</p>
+                    </div>
                 </div>
 
-                <div class="field" th:with="invalid=${#fields.hasErrors('email')}">
-                    <label for="email" th:text="#{member.email}">Email</label>
-                    <input id="email" type="text" inputmode="email" autocomplete="off" autocapitalize="none"
-                           spellcheck="false" aria-required="true" th:field="*{email}"
-                           th:placeholder="#{member.email.placeholder}"
-                           th:aria-invalid="${invalid} ? 'true'"
-                           th:aria-describedby="${invalid} ? 'email-error email-hint' : 'email-hint'">
-                    <p id="email-error" class="field-error" th:if="${invalid}" th:errors="*{email}">Error</p>
-                    <p id="email-hint" class="field-hint" th:text="#{member.email.hint}">Hint</p>
-                </div>
+                <button id="register" type="submit" class="button button-primary" th:text="#{action.register}">Register</button>
+            </form>
+        </section>
 
-                <div class="field" th:with="invalid=${#fields.hasErrors('phoneNumber')}">
-                    <label for="phoneNumber" th:text="#{member.phone}">Phone</label>
-                    <input id="phoneNumber" type="text" inputmode="tel" autocomplete="off" aria-required="true"
-                           th:field="*{phoneNumber}"
-                           th:placeholder="#{member.phone.placeholder}"
-                           th:aria-invalid="${invalid} ? 'true'"
-                           th:aria-describedby="${invalid} ? 'phone-error phone-hint' : 'phone-hint'">
-                    <p id="phone-error" class="field-error" th:if="${invalid}" th:errors="*{phoneNumber}">Error</p>
-                    <p id="phone-hint" class="field-hint" th:text="#{member.phone.hint}">Hint</p>
+        <section class="card members" aria-labelledby="members-heading">
+            <div class="section-header section-header-split">
+                <div>
+                    <h2 id="members-heading" th:text="#{members.header}">Members</h2>
+                    <p class="description" th:text="#{members.count(${total})}">3 registered members</p>
                 </div>
+                <p class="api-link">
+                    <span th:text="#{members.restUrlAll}">REST URL for all members:</span>
+                    <a class="rest-link" th:href="@{/rest/members}">/rest/members</a>
+                </p>
             </div>
 
-            <button id="register" type="submit" class="button button-primary" th:text="#{action.register}">Register</button>
-        </form>
-    </section>
-
-    <section class="card" aria-labelledby="members-heading">
-        <div class="section-header section-header-split">
-            <div>
-                <h2 id="members-heading" th:text="#{members.header}">Members</h2>
-                <p class="description" th:text="#{members.count(${#lists.size(members)})}">3 registered members</p>
+            <div class="empty-state" th:if="${page.members.isEmpty()}">
+                <span class="empty-icon" aria-hidden="true"></span>
+                <h3 th:text="#{members.empty}">No registered members.</h3>
+                <p class="description" th:text="${canRegister} ? #{members.empty.admin} : #{members.empty.user}">Guidance</p>
             </div>
-            <p class="api-link">
-                <span th:text="#{members.restUrlAll}">REST URL for all members:</span>
-                <a class="rest-link" th:href="@{/rest/members}">/rest/members</a>
-            </p>
-        </div>
 
-        <div class="empty-state" th:if="${members.isEmpty()}">
-            <span class="empty-icon" aria-hidden="true"></span>
-            <h3 th:text="#{members.empty}">No registered members.</h3>
-            <p class="description" th:text="${canRegister} ? #{members.empty.admin} : #{members.empty.user}">Guidance</p>
-        </div>
+            <!-- The roles repeat what the tags mean, because the phone layout's "display" changes would
+                 otherwise hide the table structure from screen readers. -->
+            <table role="table" aria-labelledby="members-heading" th:unless="${page.members.isEmpty()}">
+                <thead role="rowgroup">
+                <tr role="row">
+                    <th role="columnheader" scope="col" th:text="#{member.id}">ID</th>
+                    <th role="columnheader" scope="col" th:text="#{member.name}">Name</th>
+                    <th role="columnheader" scope="col" th:text="#{member.email}">Email</th>
+                    <th role="columnheader" scope="col" th:text="#{member.phone}">Phone</th>
+                    <th role="columnheader" scope="col" th:text="#{member.restUrl}">REST URL</th>
+                </tr>
+                </thead>
+                <tbody role="rowgroup">
+                <tr role="row" th:each="member : ${page.members}" th:with="isNew=${member.number == registeredNumber}"
+                    th:classappend="${isNew} ? 'is-new'">
+                    <td role="cell" class="cell-id" th:data-label="#{member.id}" th:text="${member.number}">0</td>
+                    <td role="cell" class="cell-name" th:data-label="#{member.name}"><span class="person"><span
+                            class="initial" aria-hidden="true" th:classappend="|tint-${member.number % 4}|"
+                            th:text="${#strings.toUpperCase(#strings.substring(member.name, 0, 1))}">N</span> <span><span
+                            th:text="${member.name}">Name</span> <span class="badge" th:if="${isNew}" th:text="#{members.new}">New</span></span></span></td>
+                    <td role="cell" class="cell-email" th:data-label="#{member.email}" th:text="${member.email}">Email</td>
+                    <td role="cell" class="cell-phone" th:data-label="#{member.phone}" th:text="${member.phoneNumber}">Phone</td>
+                    <td role="cell" th:data-label="#{member.restUrl}"><a class="rest-link"
+                            th:href="@{/rest/members/{number}(number=${member.number})}" th:text="|/rest/members/${member.number}|">url</a></td>
+                </tr>
+                </tbody>
+            </table>
 
-        <!-- The roles repeat what the tags mean, because the phone layout's "display" changes would
-             otherwise hide the table structure from screen readers. -->
-        <table role="table" aria-labelledby="members-heading" th:unless="${members.isEmpty()}">
-            <thead role="rowgroup">
-            <tr role="row">
-                <th role="columnheader" scope="col" th:text="#{member.id}">ID</th>
-                <th role="columnheader" scope="col" th:text="#{member.name}">Name</th>
-                <th role="columnheader" scope="col" th:text="#{member.email}">Email</th>
-                <th role="columnheader" scope="col" th:text="#{member.phone}">Phone</th>
-                <th role="columnheader" scope="col" th:text="#{member.restUrl}">REST URL</th>
-            </tr>
-            </thead>
-            <tbody role="rowgroup">
-            <tr role="row" th:each="member : ${members}">
-                <td role="cell" class="cell-id" th:data-label="#{member.id}" th:text="${member.id}">0</td>
-                <td role="cell" class="cell-name" th:data-label="#{member.name}" th:text="${member.name}">Name</td>
-                <td role="cell" th:data-label="#{member.email}" th:text="${member.email}">Email</td>
-                <td role="cell" class="cell-phone" th:data-label="#{member.phone}" th:text="${member.phoneNumber}">Phone</td>
-                <td role="cell" th:data-label="#{member.restUrl}"><a class="rest-link"
-                        th:href="@{/rest/members/{id}(id=${member.id})}" th:text="|/rest/members/${member.id}|">url</a></td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
+            <div class="pages" role="navigation" th:aria-label="#{members.pages}"
+                 th:if="${page.previous != null or page.next != null}">
+                <a class="button button-outline" th:if="${page.previous}" th:href="@{/(before=${page.previous})}"
+                   th:text="#{members.previous}">Previous</a>
+                <a class="button button-outline page-next" th:if="${page.next}" th:href="@{/(after=${page.next})}"
+                   th:text="#{members.next}">Next</a>
+            </div>
+        </section>
+    </div>
 </main>
 </body>
 </html>

@@ -14,6 +14,7 @@ that can be checked before the next one starts.
 | 5. Logic and API | Service, REST controller, error handling | The same contract tests pass on the **new** app |
 | 6. User interface | JSF page rebuilt in Thymeleaf | Web tests and a manual check |
 | 7. Hardening | Security, health checks, outage behaviour | Security tests; MongoDB stopped and restarted |
+| 8. Scale | `ObjectId` and paging, replica set, data migration, company sign-in | New tests; the contract tests still pass unchanged; primary killed under load |
 
 The baseline was recorded before any new code. In this small app the contract tests were then written
 alongside the new code and run against both versions; on a larger system they should come first.
@@ -28,7 +29,7 @@ strangler fig pattern), so old and new run side by side and each slice can be ro
 | WAR on JBoss EAP | Executable jar in a container | No application server to run or patch |
 | `Member` JPA entity | `Member` document and `MemberRegistrationRequest` input | Clients can no longer set fields such as `id` |
 | `EntityManager`, Criteria API | `MemberRepository` (Spring Data MongoDB) | Queries derived from method names |
-| `@GeneratedValue` sequence | `MemberIdGenerator`, atomic `$inc` on a counter document | Keeps numeric ids in URLs |
+| `@GeneratedValue` sequence | `ObjectId`, and `MemberNumbers` for the public number | Existing URLs keep working |
 | `@UniqueConstraint` | Unique index on `email` | Enforced by the database, as before |
 | Table DDL (`hbm2ddl`) | `MemberCollectionInitializer`: indexes and `$jsonSchema` | Rules hold for every writer |
 | `@Stateless` EJB | `MemberService` | One document per write, so no transaction is needed |
@@ -42,22 +43,33 @@ strangler fig pattern), so old and new run side by side and each slice can be ro
 
 ```js
 // members
-{ _id: Long(1), name: "Jane Doe", email: "jane@mailinator.com", phoneNumber: "2125551234" }
+{ _id: ObjectId("..."), number: Long(1), name: "Jane Doe", email: "jane@mailinator.com",
+  phoneNumber: "2125551234" }    // plus migrated: true if copied from the legacy database
 // counters
-{ _id: "members", value: Long(1) }
+{ _id: "members", value: Long(50) }
 // users
 { _id: "admin", passwordHash: "{bcrypt}...", roles: ["ADMIN"] }
 ```
 
 - `uk_members_email` `{ email: 1 }`, unique: enforces one registration per email.
-- `ix_members_name_id` `{ name: 1, _id: 1 }`: returns the list already sorted.
+- `uk_members_number` `{ number: 1 }`, unique: finds a member by its legacy id.
+- `ix_members_name_id` `{ name: 1, _id: 1 }`: returns each page already sorted.
 
 ### Decisions
 
-**Numeric ids instead of `ObjectId`.** Ids appear in public URLs, and other systems may have stored
-them. The cost is one extra write per registration, and one counter document that all registrations
-share. If registration volume made that a bottleneck, the options are reserving ids in blocks or
-moving to `ObjectId` in a new API version.
+**`ObjectId` as the key, and the old id as `number`.** Any instance can create an `ObjectId` without
+asking the database. But legacy ids appear in public URLs, and other systems may have stored them, so
+they stay as `number`. `/rest/members` shows it as `id`, exactly as before; `/rest/v2/members` uses the
+`ObjectId`. The first version of this app used the number as `_id`; its data is converted at startup.
+Stop version 1 before starting version 2, because it cannot read the new documents.
+
+**Numbers are reserved 50 at a time.** Each instance updates the shared counter once per 50
+registrations instead of every time. The cost is gaps after a restart, as with a cached SQL sequence.
+
+**Paging continues from the last member seen.** `skip` reads and discards every earlier page. A position
+of `(name, _id)` goes straight to the right place in the index, so late pages cost the same as the
+first; a test with 2,000 members checks how many documents are read. The cost: you can go to the next or
+previous page, but not jump to page 37.
 
 **Uniqueness is checked twice.** The service looks first, to give a friendly answer cheaply. Two
 simultaneous requests can both pass that check, so the unique index decides, and its error becomes
@@ -69,8 +81,42 @@ and could overwrite a member.
 **Validation in the app and in the database.** The app gives useful messages; `$jsonSchema` protects
 the data from scripts and other services.
 
-**Two security filter chains.** The API is stateless with HTTP Basic. The web pages use form login, a
-session and CSRF protection.
+**Two security filter chains.** The API is stateless. The web pages use a session and CSRF protection.
+Who may do what is defined once; how people sign in is a separate choice, `SignInMethod`:
+
+| | Default | `oidc` profile |
+|-|---------|----------------|
+| Web pages | Login form, accounts in MongoDB | Company sign-in page (OpenID Connect, with PKCE) |
+| API | HTTP Basic | Access token: signature, issuer, expiry and audience are checked |
+
+The default needs no other server, which keeps the demo simple. Production should use `oidc`.
+
+**Three MongoDB nodes.** A write counts once a majority has it, so losing one node loses nothing that was
+confirmed. In a local test, members were registered continuously while the primary was stopped, and
+again while it was killed. Every confirmed registration was still there. The clean stop caused no errors.
+The kill caused one 503, because electing a new primary took longer than the 5 seconds the app waits.
+
+## Moving the data
+
+The legacy quickstart had one row in an in-memory database, so `docker/legacy-db` provides a PostgreSQL
+database with the same table and 500 made-up members. The `migration` profile then:
+
+1. **Copies in batches**, in id order. Rows are compared with MongoDB and only differences are written.
+2. **Catches up** when run again, using the same code: new, changed and removed rows. It is safe to stop
+   and restart at any point.
+3. **Compares** every field of every row, writes nothing, and exits with an error if anything differs.
+
+Copied members are marked `migrated: true`. Members registered in the new app are never changed or
+removed; if one clashes with a legacy row, the row is reported by id. Rows that break a validation rule
+are reported the same way, without printing personal data. If the legacy table is suddenly empty, the
+migration stops instead of removing everything.
+
+To switch over: run it once while the old app is live, repeat until little changes, make the old app
+read-only, run it a last time, and move traffic once it succeeds. Afterwards the `migration` package can
+be deleted; a test ensures nothing depends on it.
+
+Each run reads the whole legacy table. For very large tables, or a switch without a read-only moment, use
+change data capture instead, for example MongoDB Relational Migrator.
 
 ## Intentional differences from the legacy app
 
@@ -87,12 +133,18 @@ session and CSRF protection.
 
 ## Known limits
 
-- `GET /rest/members` returns everyone, as before. Large collections need paging, which changes the API.
+- `GET /rest/members` returns everyone, as before. It should be retired once clients use version 2.
 - Emails are still case-sensitive, as before. Changing that needs a check for existing clashes and an
   index with a case-insensitive collation.
-- No login rate limiting. Production should use an identity provider (OIDC) rather than Basic.
+- The default login form has no rate limiting. With company sign-in, that is the provider's job.
 - Sessions are held in memory, so several instances need sticky sessions or Spring Session.
-- The legacy database was in memory with one seed row, so there was no data to move.
+- All three MongoDB nodes run on one machine, without authentication or TLS. That shows failover, but does
+  not protect against losing the machine. Production needs separate machines, or Atlas.
+- The bundled Keycloak runs in development mode with example accounts. It is only for local use.
+- The member total on the page is an exact count, which reads an index from start to end. MongoDB's instant
+  estimate was tried first, but showed 345 instead of 503 after a node was killed. With millions of
+  members, keep a separate counter or drop the total.
+- Speed under heavy load has not been measured.
 
 ## Use of GenAI
 

@@ -1,0 +1,36 @@
+# Company sign-in, with Keycloak standing in for the company's identity provider:
+#   docker compose -f compose.yaml -f compose.oidc.yaml up --build
+services:
+  keycloak:
+    build: docker/keycloak
+    command: ["start-dev", "--import-realm", "--http-port=8081"]
+    environment:
+      KC_HOSTNAME: http://localhost:8081
+      KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: -Xms128m -Xmx384m
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/localhost/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 5s
+      retries: 36
+
+  # Shares Keycloak's network, so that http://localhost:8081 is the same server for the browser and for
+  # the application. The two must agree on that address, because it is written into every token.
+  app:
+    network_mode: service:keycloak
+    ports: !reset []
+    environment:
+      SPRING_PROFILES_ACTIVE: local,oidc
+      COMPANY_ISSUER_URI: http://localhost:8081/realms/kitchensink
+      COMPANY_CLIENT_ID: kitchensink-web
+      COMPANY_CLIENT_SECRET: web-local-only
+    depends_on:
+      keycloak:
+        condition: service_healthy

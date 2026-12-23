@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import com.kitchensink.member.EmailAlreadyRegisteredException;
+import com.kitchensink.member.InvalidCursorException;
 import com.kitchensink.member.MemberNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,7 +26,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  * for problems with a field, {@code {"error": "<message>"}} for everything else. Unexpected errors
  * are logged in full but never described to the client.
  */
-@RestControllerAdvice(assignableTypes = MemberRestController.class)
+@RestControllerAdvice(assignableTypes = {MemberRestController.class, MemberRestControllerV2.class})
 public class RestExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(RestExceptionHandler.class);
@@ -38,6 +39,11 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(MemberNotFoundException.class)
     ResponseEntity<Object> notFound(MemberNotFoundException e) {
         return error(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCursorException.class)
+    ResponseEntity<Object> invalidCursor(InvalidCursorException e) {
+        return error(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
     @ExceptionHandler(DataAccessResourceFailureException.class)
@@ -69,11 +75,13 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, "Request body is missing or is not valid JSON");
     }
 
-    /** An id too large for a long cannot exist. */
+    /** A page size that is not a number is a bad request; an id too large for a long cannot exist. */
     @Override
     protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException e, HttpHeaders headers,
             HttpStatusCode status, WebRequest request) {
-        return error(HttpStatus.NOT_FOUND, "Member not found");
+        return "size".equals(e.getPropertyName())
+                ? error(HttpStatus.BAD_REQUEST, "size must be a number")
+                : error(HttpStatus.NOT_FOUND, "Member not found");
     }
 
     private static ResponseEntity<Object> error(HttpStatus status, String message) {
